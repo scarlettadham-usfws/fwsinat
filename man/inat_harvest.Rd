@@ -5,9 +5,14 @@
 \title{Harvest observations outside the USFWS National Wildlife Refuge System
 iNaturalist project for a given property}
 \usage{
-inat_harvest(refuge = NULL,
-  inat_proj = "usfws-national-wildlife-refuge-system", taxon_name = NULL,
-  user = NULL, pw = NULL, interactive = TRUE)
+inat_harvest(
+  refuge = NULL,
+  inat_proj = "usfws-national-wildlife-refuge-system",
+  taxon_name = NULL,
+  user = NULL,
+  pw = NULL,
+  interactive = TRUE
+)
 }
 \arguments{
 \item{refuge}{character string or vector indicating USFWS properties
@@ -46,8 +51,11 @@ This function performs a series of POST operations to assign observations
  it returns a \code{data.frame} of observations that failed to be assigned, if any.
 }
 \description{
-Harvest observations outside the USFWS National Wildlife Refuge System
-iNaturalist project for a given property
+Only for traditional iNaturalist projects. The USFWS National Wildlife Refuge
+System project became a collection project, which picks up every verifiable
+observation in its refuge places on its own, so this function stops with a message
+if \code{inat_proj} is a collection or umbrella project. Unlike the other functions
+in this package, this one writes to iNaturalist (it adds observations to a project).
 }
 \examples{
 \dontrun{

@@ -1,7 +1,8 @@
-#' Export iNaturalist observations to Excel file(s) based on for assigned to FWS properties  refuges
+#' Export iNaturalist observations to Excel file(s), one per USFWS property
 #'
 #' @param fwsinat \code{fwsinat} \code{data.frame} of iNaturalist observations
-#'  produced by running \code{\link{inat_retrieve}}
+#'  produced by running \code{\link{inat_retrieve}}, \code{\link{inat_combine}} or
+#'  \code{readRDS} on a file saved by \code{\link{inat_retrieve_all}}
 #' @param dir a non-empty character scalar giving the directory within which to store
 #'  exported spreadsheets
 #' @param overwrite logical (default \code{TRUE}) indicating whether to overwrite an existing file
@@ -14,8 +15,8 @@
 #' @export
 #' @examples
 #' \dontrun{
-#' fws <- inat_retrieve()
-#' inat_export(fws, "./fws.xlsx")
+#' fws <- inat_retrieve(find_refuges("dismal"), inat_proj = NULL)
+#' inat_export(fws, "C:/temp/test_export")
 #' }
 
 inat_export <- function (fwsinat, dir = NULL, overwrite = TRUE, verbose = TRUE) {
@@ -25,32 +26,39 @@ inat_export <- function (fwsinat, dir = NULL, overwrite = TRUE, verbose = TRUE) 
 
   if (is.null(dir)) stop("You must specify and output directory.\n",
                          "If it does not exist it will be created.")
-  if (!dir.exists(dir)) dir.create(dir)
+  if (!dir.exists(dir)) dir.create(dir, recursive = TRUE)
 
   orgs <- sort(unique(fwsinat$orgname))
 
   oldOpt <- options("openxlsx.dateFormat" = "yyyy-mm-dd")
   on.exit(options(oldOpt))
 
-  r <- utils::read.csv(system.file("extdata", "fws_place_ids.csv", package = "fwsinat"),
-                       stringsAsFactors = FALSE)
-  fwsinat <- left_join(fwsinat, r[, c("orgname", "name")], by = "orgname")
+  # Display names for file names
+  r <- attr(fwsinat, "places")
+  if (is.null(r)) r <- place_table()
+  nms <- r$name[match(orgs, r$orgname)]
+  nms[is.na(nms)] <- orgs[is.na(nms)]
 
-  # Identify iNaturalist hyperlink column and round lat/lon
-  class(fwsinat$url) <- "hyperlink"
-  fwsinat <- mutate(fwsinat,
-                    lat = round(.data$lat, 4),
-                    lon = round(.data$lon, 4))
+  fwsinat <- as.data.frame(fwsinat)
+  fwsinat$lat <- round(fwsinat$lat, 4)
+  fwsinat$lon <- round(fwsinat$lon, 4)
 
-  lapply(orgs, function(org) {
-    org_dat <- filter(fwsinat, .data$orgname == org)
-    nm <- unique(org_dat$name)
-    org_dat <- select(org_dat, -.data$name)
+  widths <- c(orgname = 25, sci_name = 25, com_name = 25, itis_com_name = 25,
+              iconic_taxon = 16, itis_taxon_rank = 16, date = 13, last_inat_update = 13,
+              lat = 9, lon = 9, loc_obscured = 13, notes = 16, grade = 10, url = 16,
+              user = 16)
+
+  for (j in seq_along(orgs)) {
+    org <- orgs[j]
+    org_dat <- fwsinat[fwsinat$orgname == org, , drop = FALSE]
+    # Identify iNaturalist hyperlink column
+    class(org_dat$url) <- "hyperlink"
     wb <- createWorkbook()
     urls <- which(names(org_dat) == "url")
     addWorksheet(wb, "fwsinat Output")
 
-    col_widths <- c(rep(25, 4), rep(16, 2), rep(13, 2), rep(9, 2), 13, 16, 10, rep(16, 2))
+    col_widths <- unname(ifelse(names(org_dat) %in% names(widths),
+                                widths[names(org_dat)], 14))
     setColWidths(wb, 1, cols = seq_along(org_dat), widths = col_widths)
     freezePane(wb, 1, firstRow = TRUE)
 
@@ -60,11 +68,11 @@ inat_export <- function (fwsinat, dir = NULL, overwrite = TRUE, verbose = TRUE) 
     writeData(wb, sheet = 1, x = rep("iNaturalist record", nrow(org_dat)),
               startRow = 2, startCol = urls)
 
-    fn <- construct_fn(nm)
-    if (verbose) cat("Processing", paste0(nm, "...  "))
+    fn <- construct_fn(nms[j])
+    if (verbose) cat("Processing", paste0(nms[j], "...  "))
     saveWorkbook(wb, file.path(dir, fn), overwrite = overwrite)
     if (verbose) cat("Export successful.\n")
-  })
+  }
 
   invisible()
 

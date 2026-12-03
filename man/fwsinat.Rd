@@ -6,5 +6,23 @@
 \alias{fwsinat-package}
 \title{\code{fwsinat} package}
 \description{
-See the \href{https://github.com/adamdsmith/fwsinat}{README} on GitHub
+Retrieve iNaturalist observations on USFWS National Wildlife Refuge System
+properties. Start with \code{\link{inat_retrieve_all}} for every refuge, or
+\code{\link{find_refuges}} and \code{\link{inat_retrieve}} for a few. See the README.
+}
+\details{
+Options (set with \code{options()}): \code{fwsinat.delay} seconds between requests
+(default 1), \code{fwsinat.timeout} seconds per request (default 120).
+}
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://github.com/adamdsmith/fwsinat}
+  \item Report bugs at \url{https://github.com/adamdsmith/fwsinat/issues}
+}
+
+}
+\author{
+\strong{Maintainer}: Adam Smith \email{adam_d_smith@fws.gov}
+
 }

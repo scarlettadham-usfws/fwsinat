@@ -5,3 +5,13 @@
 Output/
 README_cache/
 README.Rmd
+# Build and check output
+*.Rcheck/
+*.tar.gz
+# Run output, in case a run is pointed at this folder
+refuges/
+all_refuges.csv
+all_refuges.rds
+run_log.csv
+settings.rds
+*.partial

@@ -23,9 +23,16 @@ bind_rows <- function(...) {
       unlist() %>% unique()
     dts <- lapply(fwsinats, function(i) attr(i, "query_dt"))
     dt <- dts[[which.min(unlist(dts))]]
+    pls <- do.call(rbind, lapply(fwsinats, function(i) attr(i, "places")))
+    if (!is.null(pls)) {
+      pls <- pls[!duplicated(pls$orgname), , drop = FALSE]
+      rownames(pls) <- NULL
+    }
     attr(r, "inat_proj") <- projs
     attr(r, "fws_props") <- props
     attr(r, "query_dt") <- dt
+    attr(r, "places") <- pls
+    attr(r, "quality_grade") <- attr(fwsinats[[1]], "quality_grade")
   } else if (any(is_fwsinats)) {
     message('Some non-fwsinat objects.  Reverting to dplyr::bind_rows')
   }

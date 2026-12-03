@@ -3,13 +3,9 @@
 \name{dplyr}
 \alias{dplyr}
 \alias{filter.fwsinat}
-\alias{dplyr}
 \alias{arrange.fwsinat}
-\alias{dplyr}
 \alias{mutate.fwsinat}
-\alias{dplyr}
 \alias{select.fwsinat}
-\alias{dplyr}
 \alias{left_join.fwsinat}
 \title{Dplyr verb methods for fwsinat objects}
 \usage{
@@ -21,8 +17,15 @@
 
 \method{select}{fwsinat}(.data, ...)
 
-\method{left_join}{fwsinat}(x, y, by = NULL, copy = FALSE,
-  suffix = c(".x", ".y"), ...)
+\method{left_join}{fwsinat}(
+  x,
+  y,
+  by = NULL,
+  copy = FALSE,
+  suffix = c(".x", ".y"),
+  ...,
+  keep = NULL
+)
 }
 \arguments{
 \item{.data}{data object of class \link{fwsinat}}
@@ -38,6 +41,8 @@
 \item{copy}{see \link[dplyr]{left_join}}
 
 \item{suffix}{see \link[dplyr]{left_join}}
+
+\item{keep}{see \link[dplyr]{left_join}}
 }
 \description{
 Dplyr verb methods for fwsinat objects

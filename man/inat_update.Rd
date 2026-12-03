@@ -2,19 +2,23 @@
 % Please edit documentation in R/inat_update.R
 \name{inat_update}
 \alias{inat_update}
-\title{Update previous retrieval of observations from an iNaturalist project}
+\title{Update previous retrieval of observations from iNaturalist}
 \usage{
-inat_update(fwsinat)
+inat_update(fwsinat, overlap_days = 1, verbose = FALSE)
 }
 \arguments{
 \item{fwsinat}{\code{fwsinat} \code{data.frame} of iNaturalist observations
-produced by running \code{\link{inat_retrieve}}}
+produced by running \code{\link{inat_retrieve}}, \code{\link{inat_retrieve_all}}
+or \code{\link{inat_combine}}}
+
+\item{overlap_days}{number of days before the previous query time to look back
+(default 1), so edits made while the previous query ran are not missed}
+
+\item{verbose}{logical (default \code{FALSE}); print a message for every property?}
 }
 \value{
 \code{fwsinat} object of iNaturalist observations associated
  with one or more USFWS properties, and potentially an iNaturalist project.
- These observations are joined, when possible, with ITIS
- (\url{http://www.itis.gov}) information.
 }
 \description{
 Uses the query timestamp associated with the \code{fwsinat}
@@ -22,15 +26,19 @@ Uses the query timestamp associated with the \code{fwsinat}
  USFWS properties (and possibly project) and updates records that have
  changed and adds records created since the previous query.
 }
+\details{
+Observations deleted on iNaturalist since the previous query are not removed.
+}
 \examples{
 \dontrun{
-# Default is to retrieve observations from the USFWS National Wildlife
-# Refuge System project on all available USFWS properties
-fws <- inat_retrieve()
+fws <- inat_retrieve(find_refuges("dismal"), inat_proj = NULL)
 
-# Wait a while... hours, days, months... for users to update and add new
-# observations
+# Wait a while... days, months... for users to update and add new observations
 fws <- inat_update(fws)
+
+# Or update a full run
+all_obs <- readRDS("C:/inat_refuges/all_refuges.rds")
+all_obs <- inat_update(all_obs)
 }
 }
 \seealso{

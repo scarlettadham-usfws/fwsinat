@@ -1,6 +1,12 @@
 #' Harvest observations outside the USFWS National Wildlife Refuge System
 #' iNaturalist project for a given property
 #'
+#' Only for traditional iNaturalist projects. The USFWS National Wildlife Refuge
+#' System project became a collection project, which picks up every verifiable
+#' observation in its refuge places on its own, so this function stops with a message
+#' if \code{inat_proj} is a collection or umbrella project. Unlike the other functions
+#' in this package, this one writes to iNaturalist (it adds observations to a project).
+#'
 #' @param refuge character string or vector indicating USFWS properties
 #'  on which to harvest observations not associated with the USFWS
 #'  National Wildlife Refuge System project ("usfws-national-wildlife-refuge-system";
@@ -58,55 +64,34 @@ inat_harvest <- function(refuge = NULL, inat_proj = "usfws-national-wildlife-ref
     stop("You must supply an iNaturalist username and password.")
 
   # Check project input
-  proj_url <- paste0("http://www.inaturalist.org/projects/", inat_proj, ".json")
-  try_GET <- try_verb_n(httr::GET)
-  proj_req <- try_GET(proj_url)
-  if (httr::http_error(proj_req))
-    stop("Problem identifying project information.\n   ",
-         paste(unlist(httr::content(proj_req)$error), collapse = "; "))
-  proj_id <- jsonlite::fromJSON(httr::content(proj_req, as = "text"))$id
+  proj <- inat_api_get(paste0("v1/projects/", inat_proj))
+  if (!length(proj$results)) stop("Problem identifying project information: ", inat_proj)
+  proj_id <- proj$results[[1]]$id
+  proj_type <- proj$results[[1]]$project_type
+  if (!is.null(proj_type) && proj_type %in% c("collection", "umbrella"))
+    stop("'", inat_proj, "' is a ", proj_type, " project. iNaturalist adds matching ",
+         "observations to it automatically, so there is nothing to harvest.", call. = FALSE)
 
   # Check refuge input
-  if (is.null(refuge)) refuge <- find_refuges()
-  else {
-    if (!is.character(refuge))
-      stop("Function is expecting an input string of valid refuge names. ",
-           "See `?find_refuges`.")
-    if (!any(refuge %in% find_refuges()))
-      stop("At least one refuge is not recognized. See `?find_refuges`.")
-  }
+  pl <- resolve_places(refuge)
+  refuge <- pl$orgname
 
   out <- lapply(refuge, function(i) {
-    r <- utils::read.csv(system.file("extdata", "fws_place_ids.csv", package = "fwsinat"),
-                         stringsAsFactors = FALSE)
-    ref_name <- r[r$orgname == i, "name"]
-    place_id <- r[r$orgname == i, "inat_place_id"]
+    ref_name <- pl$name[pl$orgname == i]
+    place_id <- pl$inat_place_id[pl$orgname == i]
 
     # Check necessity of harvest before pulling observations
-    try_GET_inat <- try_verb_n(GET_inat)
-    proj_obs <- try_GET_inat(place_id, proj = inat_proj, taxon_name = taxon_name,
-                             nrecs_only = TRUE, verbose = FALSE)
-    all_obs <- try_GET_inat(place_id, proj = NULL, taxon_name = taxon_name,
-                            nrecs_only = TRUE, verbose = FALSE)
+    proj_obs <- inat_count(inat_obs_query(place_id, proj_id, taxon_name))
+    all_obs <- inat_count(inat_obs_query(place_id, NULL, taxon_name))
 
     if (all_obs > proj_obs) {
-      try_inat_retrieve <- try_verb_n(inat_retrieve)
-      proj_obs <- try_inat_retrieve(i, inat_proj = inat_proj, taxon_name = taxon_name, verbose = FALSE)
+      proj_obs <- inat_retrieve(i, inat_proj = inat_proj, taxon_name = taxon_name, verbose = FALSE)
+      proj_obs <- if (is.null(proj_obs)) integer() else proj_obs$obs_id
 
-      if (!is.null(proj_obs))
-        proj_obs <- proj_obs %>%
-          mutate(obs_id = as.integer(sub(".*observations/", "", .data$url))) %>%
-          pull(.data$obs_id)
-      else
-        proj_obs <- integer()
-
-      add_obs <- try_inat_retrieve(i, inat_proj = NULL, taxon_name = taxon_name, verbose = FALSE) %>%
-          mutate(obs_id = as.integer(sub(".*observations/", "", .data$url)))
-
-      user_obs <- add_obs %>%
-        select(.data$obs_id, .data$user)
-
-      add_obs <- add_obs %>% pull(.data$obs_id) %>% setdiff(proj_obs)
+      add_obs <- inat_retrieve(i, inat_proj = NULL, taxon_name = taxon_name, verbose = FALSE)
+      user_obs <- data.frame(obs_id = add_obs$obs_id, user = add_obs$user,
+                             stringsAsFactors = FALSE)
+      add_obs <- setdiff(add_obs$obs_id, proj_obs)
 
     } else add_obs <- integer(0)
 
@@ -128,22 +113,30 @@ inat_harvest <- function(refuge = NULL, inat_proj = "usfws-national-wildlife-ref
                       grant_type = "password",
                       username = user,
                       password = pw)
-      try_POST <- try_verb_n(httr::POST)
+      try_POST <- function(...) {
+        for (k in 1:3) {
+          inat_wait()
+          out <- tryCatch(httr::POST(..., httr::user_agent(inat_user_agent())),
+                          error = function(e) e)
+          if (!inherits(out, "error") && httr::status_code(out) < 500) return(out)
+          Sys.sleep(10 * k)
+        }
+        if (inherits(out, "error")) stop(conditionMessage(out), call. = FALSE)
+        out
+      }
       p_token <- try_POST(paste0(base_url, "/oauth/token"),
                           body = payload)
       token <- httr::content(p_token)$access_token
 
-      if (!requireNamespace("pbapply", quietly = TRUE)) {
-        message("The pbapply package is needed and will be installed.")
-        utils::install.packages("pbapply", quiet = TRUE, verbose = FALSE)
-      }
-
-      ref_out <- pbapply::pblapply(add_obs, function(obs_id) {
+      pb <- utils::txtProgressBar(min = 0, max = length(add_obs), style = 3)
+      ref_out <- lapply(seq_along(add_obs), function(k) {
+        obs_id <- add_obs[k]
         post <- paste0("project_observation[observation_id]=", obs_id,
                        "&project_observation[project_id]=", proj_id)
         harvest <- try_POST(paste0(base_url, "/project_observations.json?", post),
                               httr::add_headers(Authorization = paste("Bearer", token)))
         has_error <- httr::http_error(harvest)
+        utils::setTxtProgressBar(pb, k)
         data.frame(orgname = i,
                    observation_id = obs_id,
                    http_error = has_error,
@@ -152,16 +145,18 @@ inat_harvest <- function(refuge = NULL, inat_proj = "usfws-national-wildlife-ref
                                       NA_character_),
                    stringsAsFactors = FALSE)
       })
+      close(pb)
 
-      bind_rows(ref_out) %>%
-        filter(.data$http_error) %>%
-        left_join(user_obs, by = c("observation_id" = "obs_id"))
+      ref_out <- dplyr::bind_rows(ref_out)
+      ref_out <- ref_out[ref_out$http_error, , drop = FALSE]
+      merge(ref_out, user_obs, by.x = "observation_id", by.y = "obs_id",
+            all.x = TRUE, sort = FALSE)
 
     } else NULL
 
   })
 
-  out <- bind_rows(out)
+  out <- dplyr::bind_rows(out)
 
   if (nrow(out) > 0) {
     message("Failed to harvest ", nrow(out), " observations due to errors.")

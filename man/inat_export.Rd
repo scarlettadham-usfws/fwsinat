@@ -2,13 +2,14 @@
 % Please edit documentation in R/inat_export.R
 \name{inat_export}
 \alias{inat_export}
-\title{Export iNaturalist observations to Excel file(s) based on for assigned to FWS properties  refuges}
+\title{Export iNaturalist observations to Excel file(s), one per USFWS property}
 \usage{
 inat_export(fwsinat, dir = NULL, overwrite = TRUE, verbose = TRUE)
 }
 \arguments{
 \item{fwsinat}{\code{fwsinat} \code{data.frame} of iNaturalist observations
-produced by running \code{\link{inat_retrieve}}}
+produced by running \code{\link{inat_retrieve}}, \code{\link{inat_combine}} or
+\code{readRDS} on a file saved by \code{\link{inat_retrieve_all}}}
 
 \item{dir}{a non-empty character scalar giving the directory within which to store
 exported spreadsheets}
@@ -22,11 +23,11 @@ export process}
 \code{NULL}; Exports Excel file(s) to \code{dir}
 }
 \description{
-Export iNaturalist observations to Excel file(s) based on for assigned to FWS properties  refuges
+Export iNaturalist observations to Excel file(s), one per USFWS property
 }
 \examples{
 \dontrun{
-fws <- inat_retrieve()
-inat_export(fws, "./fws.xlsx")
+fws <- inat_retrieve(find_refuges("dismal"), inat_proj = NULL)
+inat_export(fws, "C:/temp/test_export")
 }
 }

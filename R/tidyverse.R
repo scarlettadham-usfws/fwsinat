@@ -34,7 +34,9 @@ select.fwsinat <- function(.data, ...) {
 #' @param by see \link[dplyr]{left_join}
 #' @param copy see \link[dplyr]{left_join}
 #' @param suffix see \link[dplyr]{left_join}
+#' @param keep see \link[dplyr]{left_join}
 #' @export
-left_join.fwsinat = function(x, y, by = NULL, copy = FALSE, suffix = c(".x", ".y"), ...) {
+left_join.fwsinat = function(x, y, by = NULL, copy = FALSE, suffix = c(".x", ".y"), ...,
+                             keep = NULL) {
   as_fwsinat(NextMethod())
 }

@@ -2,38 +2,55 @@
 % Please edit documentation in R/find_refuges.R
 \name{find_refuges}
 \alias{find_refuges}
-\title{Find refuges or properties available for query.}
+\alias{refuge_places}
+\title{Find refuges or properties available for query}
 \usage{
-find_refuges(refuge = NULL, ptype = c("NWR", "NFH", "WMD", "WMA", "WPA"),
-  region = 1:8L)
+find_refuges(
+  refuge = NULL,
+  ptype = c("NWR", "WMD", "WMA", "WPA", "CA"),
+  region = 1:8L
+)
+
+refuge_places(
+  refuge = NULL,
+  ptype = c("NWR", "WMD", "WMA", "WPA", "CA"),
+  region = 1:8L
+)
 }
 \arguments{
 \item{refuge}{character string scalar or vector (i.e., multiple entries allowed and
 regular expressions allowed) with which to search and return valid refuge or hatchery
-identifiers for use with \code{\link{inat_retrieve}}. Default (`NULL`) returns all
-available National Wildlife Refuges (see \code{ptype} argument.  Case-insensitive
-search. Regular expressions allowed. See Examples.}
+identifiers for use with \code{\link{inat_retrieve}}. Default (\code{NULL}) returns all
+properties of the types in \code{ptype}. Case-insensitive search. Regular expressions
+allowed. See Examples.}
 
 \item{ptype}{character string scalar or vector of types of USFWS properties to search.
-Default is to search all property types.  Other viable options include National Wildlife
-Refuges only \code{ptype} = "NWR", "NFH" (National Fish Hatchery; southeast region only
-at the moment), "WMD" (Wetland Managment District), "WMA" (Wildlife Management Area),
-and WPA" (Waterfowl Production Area).  Any combination of options is permissible.}
+Default is every type in the NWRS project: "NWR" (National Wildlife Refuge), "WMD"
+(Wetland Management District), "WMA" (Wildlife Management Area), "WPA" (Waterfowl
+Production Area) and "CA" (Conservation Area). Add "NFH" (National Fish Hatchery;
+Southeast region only) to include hatcheries.}
 
 \item{region}{integer vector indicating which USFWS Region to search; see
-\url{https://www.fws.gov/where}; valid values range from 1 to 8}
+\url{https://www.fws.gov/about/regions}; valid values range from 1 to 8}
 }
 \value{
-character scalar or vector of proper organizational name (ORGNAME) for USFWS
- properties meeting the search criteria.  This output can be passed directly as the
- \code{refuge} argument in \code{\link{inat_retrieve}}.
+\code{find_refuges} returns a character vector of the proper organizational
+ name (ORGNAME) for USFWS properties meeting the search criteria.  This output can be
+ passed directly as the \code{refuge} argument in \code{\link{inat_retrieve}} or
+ \code{\link{inat_retrieve_all}}. \code{refuge_places} returns the matching rows of
+ the place table as a data frame (columns \code{name}, \code{inat_place_id},
+ \code{orgname}, \code{fws_region}, \code{prop_type}).
 }
 \description{
-Find refuges or properties available for query.
+Searches the list of USFWS properties that have a boundary ("place") on
+iNaturalist. The list is the place list of the USFWS National Wildlife Refuge
+System iNaturalist project (593 places as of December 2026: refuges, wetland
+management districts, wildlife management areas, waterfowl production areas
+and conservation areas), plus 14 Southeast national fish hatcheries.
 }
 \examples{
 \dontrun{
-# Get all available properties
+# Get all properties in the NWRS iNaturalist project
 all_props <- find_refuges()
 
 # Get all National Wildlife Refuges
@@ -48,7 +65,10 @@ multi <- find_refuges(c("longleaf", "romain"))
 # Same search using regular expressions
 multi <- find_refuges("longleaf|romain")
 
-# Return all southeast (region 4) refuges
-r4 <- find_refuges(region = 4, ptype = "NWR")
+# Return all Mountain-Prairie (region 6) properties
+r6 <- find_refuges(region = 6)
+
+# The place table itself
+places <- refuge_places()
 }
 }

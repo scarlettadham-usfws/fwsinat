@@ -4,25 +4,33 @@
 \alias{inat_retrieve}
 \title{Retrieve iNaturalist observations on USFWS properties}
 \usage{
-inat_retrieve(refuge = NULL,
-  inat_proj = "usfws-national-wildlife-refuge-system", taxon_name = NULL,
-  d1 = NULL, d2 = NULL, since_date = NULL, multipart = FALSE,
-  verbose = TRUE)
+inat_retrieve(
+  refuge = NULL,
+  inat_proj = "usfws-national-wildlife-refuge-system",
+  taxon_name = NULL,
+  d1 = NULL,
+  d2 = NULL,
+  since_date = NULL,
+  multipart = FALSE,
+  verbose = TRUE,
+  quality_grade = NULL,
+  itis = FALSE,
+  places = NULL,
+  api = c("v2", "v1")
+)
 }
 \arguments{
 \item{refuge}{character scalar or vector indicating USFWS properties
 on which to retrieve iNaturalist observations.  It is strongly advised that
 the input for this parameter result from running \code{\link{find_refuges}} to
-avoid potential mismatches.  See examples. By default, all 570+ USFWS
-properties with boundaries in iNaturalist are used.}
+avoid potential mismatches.  See examples. By default, all USFWS properties in
+the NWRS iNaturalist project (593 places) are used.}
 
 \item{inat_proj}{character scalar of an iNaturalist project as an iNaturalist
-slug or group ID. Default is to retrieve all records on the property associated
-with the USFWS National Wildlife Refuge System project
-("usfws-national-wildlife-refuge-system";
-\url{http://www.inaturalist.org/projects/usfws-national-wildlife-refuge-system}).
-Another potentially useful option is to retrieve all available iNaturalist records
-on the property using (\code{inat_proj = NULL})}
+slug or project ID. Default is to retrieve records on the property that are
+in the USFWS National Wildlife Refuge System project
+("usfws-national-wildlife-refuge-system"). Use \code{inat_proj = NULL} for all
+iNaturalist records on the property.}
 
 \item{taxon_name}{character scalar. Retrieve only observations associated with
 \code{taxon_name}. This also retrieves descendant taxa. Note if \code{taxon_name} is
@@ -34,51 +42,76 @@ Specifying only \code{d1} returns all records on and after \code{d1}.}
 \item{d2}{Last date of a date range as string in the form yyyy-mm-dd (e.g. "2017-07-31").
 Specifying only \code{d2} returns all records on and before \code{d2}.}
 
-\item{since_date}{string with ISO 8601 datetime (e.g. "2017-07-04" or
-"2017-07-04T13:40:13-05:00"). Only records added or updated on iNaturalist after
-this date will be returned. Primarily intended for internals use from
+\item{since_date}{string with a date or UTC date-time (e.g. "2017-07-04" or
+"2017-07-04T13:40:13"). Only records added or updated on iNaturalist after
+this time will be returned. Primarily intended for internal use from
 \code{\link{inat_update}}.}
 
-\item{multipart}{logical (default \code{FALSE}) indicating whether the current retrieval
-is part of multiple retrievals to obtain > 10000 records.  If \code{TRUE}, the current
-system time is recorded as the the \code{query_dt} attribute of the resulting
-\code{fwsinat} object rather than \code{d2}, if specified.}
+\item{multipart}{logical (default \code{FALSE}). If \code{TRUE}, the current
+system time is recorded as the \code{query_dt} attribute of the resulting
+\code{fwsinat} object rather than \code{d2}, if specified. (No longer needed to get
+past 10,000 records; kept so older scripts still run.)}
 
 \item{verbose}{logical (default \code{TRUE}); print informative messages? If not, a
-progress bar is supplied.}
+progress bar is shown.}
+
+\item{quality_grade}{\code{NULL} (default) for verifiable observations (research
+grade and needs ID, the same set the NWRS project collects), or one or more of
+"research", "needs_id" and "casual".}
+
+\item{itis}{logical (default \code{FALSE}). If \code{TRUE}, look up names in ITIS and
+fill \code{sci_name} (ITIS valid name), \code{itis_com_name} and \code{itis_taxon_rank}.
+Needs the itistools package (\code{remotes::install_github("adamdsmith/itistools")}).}
+
+\item{places}{optional data frame of places to use instead of the package's
+place table, such as the output of \code{\link{inat_project_places}}; needs at least
+the columns \code{name} and \code{inat_place_id}.}
+
+\item{api}{"v2" (default) or "v1". API v2 returns only the fields this package uses
+and is many times faster; "v1" is a fallback if v2 ever stops working.}
 }
 \value{
-\code{fwsinat} object (essentially a \code{data.frame} with a few additional
+\code{fwsinat} object (a \code{data.frame} with a few additional
  attributes) of iNaturalist observations associated with the supplied \code{refuge}(s)
- and \code{inat_proj}, if any, and joined, when possible, with ITIS
- (\url{http://www.itis.gov}) information
+ and \code{inat_proj}, if any, or \code{NULL} if there are none. Columns:
+ \code{orgname}, \code{sci_name}, \code{com_name}, \code{itis_com_name},
+ \code{iconic_taxon}, \code{itis_taxon_rank}, \code{date}, \code{last_inat_update},
+ \code{lat}, \code{lon}, \code{loc_obscured}, \code{notes}, \code{grade}, \code{url},
+ \code{user}, \code{obs_id}, \code{inat_place_id}, \code{inat_sci_name},
+ \code{taxon_id}, \code{taxon_rank}, \code{coord_uncertainty_m}, \code{geoprivacy},
+ \code{taxon_geoprivacy}, \code{captive}, \code{license}.
 }
 \description{
+Retrieves observations for one or more USFWS properties and returns them in one
+data frame. There is no limit on the number of records: results are paged by
+observation ID, 200 at a time, about one request per second. For every
+refuge at once, use \code{\link{inat_retrieve_all}}, which saves each refuge
+to disk as it goes and can pick up where it stopped.
+}
+\details{
 The observations can also be restricted to a single iNaturalist project,
  which is associated with a "slug", usually in the form of the project name
- as a single lower case string with words seperated by hyphens. For instance,
- the default "USFWS National Wildlife Refuge System" project has a slug of
- "usfws-national-wildlife-refuge-system". The slug can be extracted from the
- for the project. The USFWS NWRS project, for example, resides at
- \url{http://www.inaturalist.org/projects/usfws-national-wildlife-refuge-system}
+ as a single lower case string with words separated by hyphens. For instance,
+ the "USFWS National Wildlife Refuge System" project has a slug of
+ "usfws-national-wildlife-refuge-system" and resides at
+ \url{https://www.inaturalist.org/projects/usfws-national-wildlife-refuge-system}
 }
 \examples{
 \dontrun{
-# Default is to retrieve records for all available USFWS properties from the USFWS
-# National Wildlife Refuge System projects
-fws <- inat_retrieve()
-fws_july17 <- inat_retrieve(d1 = "2017-07-01", d2 = "2017-07-31")
-
-# But it works with other projects too
-bon <- find_refuges("bon secour")
-bs <- inat_retrieve(bon, "bon-secour-national-wildlife-refuge-bioblitz")
-
-# Or get all available iNaturalist observations on the property
-bon <- find_refuges("bon secour")
+# All iNaturalist observations on two refuges
+bon <- find_refuges(c("bon secour", "dismal"))
 bs_all <- inat_retrieve(bon, inat_proj = NULL)
+
+# Only those in the USFWS NWRS project, for July 2017
+bs_july17 <- inat_retrieve(bon, d1 = "2017-07-01", d2 = "2017-07-31")
+
+# Another project
+bs <- inat_retrieve(find_refuges("bon secour"), "bon-secour-national-wildlife-refuge-bioblitz")
 }
 }
 \seealso{
+\code{\link{inat_retrieve_all}} for every refuge, saved as it goes
+
 \code{\link{inat_update}} for updating a previous iNaturalist data retrieval
 
 \code{\link{inat_export}} for exporting an iNaturalist data retrieval
